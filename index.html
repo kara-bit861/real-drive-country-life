@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Real Drive Country Life</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#17251c;color:white;font-family:Arial}
+header{padding:14px;text-align:center;background:#243b2b}
+h2{margin:4px}
+#hud{display:flex;justify-content:space-around;padding:12px;background:#111}
+canvas{display:block;width:100%;height:60vh;background:#50834c}
+.controls{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+button,select{padding:14px;border:0;border-radius:10px;background:#344e3c;color:white;font-size:15px}
+button:active{background:#719a58}
+.info{text-align:center;padding:8px}
+</style>
+</head>
+<body>
+<header>
+<h2>🚜 REAL DRIVE</h2>
+COUNTRY LIFE — PROTOTİP 0.1
+</header>
+<div id="hud">
+<span id="vehicle">Golf GTI</span>
+<span id="speed">0 km/h</span>
+<span id="gear">D</span>
+</div>
+<canvas id="game"></canvas>
+<div class="info" id="status">Köy yoluna hoş geldin!</div>
+<div class="controls">
+<button onclick="switchVehicle()">🚗 / 🚜 Araç</button>
+<button onclick="changeCamera()">🎥 Kamera</button>
+<button onclick="changeGear()">⚙️ Vites</button>
+<button onclick="reset()">↻ Sıfırla</button>
+<button id="left">⬅ SOL</button>
+<button id="gas">▲ GAZ</button>
+<button id="brake">▼ FREN</button>
+<button id="right">SAĞ ➡</button>
+</div>
+<script>
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+canvas.width=900;
+canvas.height=600;
+
+let vehicle=0,speed=0,x=450;
+let camera=0,manual=false,gear=1;
+let steering=0,gas=false,brake=false;
+let roadOffset=0;
+let traffic=[250,470,650];
+let trees=Array.from({length:30},(_,i)=>({
+ x:i%2?100:800,y:i*90
+}));
+
+function switchVehicle(){
+ vehicle=1-vehicle;
+ speed=0;
+ document.getElementById("vehicle").textContent=
+ vehicle?"Massey Ferguson":"Golf GTI";
+ document.getElementById("status").textContent=
+ vehicle?"Traktör seçildi!":"Golf GTI seçildi!";
+}
+function changeCamera(){
+ camera=1-camera;
+ document.getElementById("status").textContent=
+ camera?"Dış kamera":"Kokpit kamerası seçildi";
+}
+function changeGear(){
+ manual=!manual;
+ gear=1;
+ document.getElementById("gear").textContent=
+ manual?"1":"D";
+ document.getElementById("status").textContent=
+ manual?"Manuel vites":"Otomatik vites";
+}
+function reset(){
+ speed=0;x=450;roadOffset=0;
+}
+function key(e,on){
+ if(["ArrowLeft","a"].includes(e.key))steering=on?-1:0;
+ if(["ArrowRight","d"].includes(e.key))steering=on?1:0;
+ if(["ArrowUp","w"].includes(e.key))gas=on;
+ if(["ArrowDown","s"].includes(e.key))brake=on;
+}
+onkeydown=e=>key(e,true);
+onkeyup=e=>key(e,false);
+
+function bind(id,action){
+ let b=document.getElementById(id);
+ b.onpointerdown=e=>{e.preventDefault();action(true)};
+ b.onpointerup=()=>action(false);
+ b.onpointerleave=()=>action(false);
+}
+bind("left",v=>steering=v?-1:0);
+bind("right",v=>steering=v?1:0);
+bind("gas",v=>gas=v);
+bind("brake",v=>brake=v);
+
+function draw(){
+ ctx.clearRect(0,0,900,600);
+ ctx.fillStyle="#598b4b";
+ ctx.fillRect(0,0,900,600);
+
+ // Köy yolu
+ ctx.fillStyle="#555b5c";
+ ctx.fillRect(260,0,380,600);
+ ctx.fillStyle="#eee";
+ for(let y=-40;y<650;y+=100){
+  ctx.fillRect(447,y+roadOffset%100,6,45);
+ }
+
+ // Ağaçlar
+ ctx.fillStyle="#235b30";
+ trees.forEach(t=>{
+  let y=(t.y+roadOffset*1.5)%700-80;
+  ctx.beginPath();
+  ctx.arc(t.x,y,22,0,Math.PI*2);
+  ctx.fill();
+ });
+
+ // NPC araçlar
+ traffic.forEach((t,i)=>{
+  let y=(t+roadOffset*0.7)%750-100;
+  ctx.fillStyle=i%2?"#e1e1e1":"#c94435";
+  ctx.fillRect(i%2?350:540,y,45,75);
+ });
+
+ // Oyuncu aracı
+ ctx.save();
+ ctx.translate(x,470);
+ ctx.fillStyle=vehicle?"#d94a32":"#e63235";
+ ctx.fillRect(-28,-45,56,90);
+ ctx.fillStyle="#222";
+ ctx.fillRect(-22,-32,44,20);
+ ctx.fillStyle="#a8d9e9";
+ ctx.fillRect(-20,0,40,20);
+ ctx.restore();
+
+ // Kokpit görünümü göstergesi
+ if(camera){
+  ctx.fillStyle="#151515";
+  ctx.fillRect(0,520,900,80);
+  ctx.fillStyle="white";
+  ctx.font="22px Arial";
+  ctx.fillText("KOKPİT GÖRÜNÜMÜ — HIZ "+Math.round(speed)+" KM/H",240,565);
+ }
+
+ document.getElementById("speed").textContent=
+ Math.round(speed)+" km/h";
+ document.getElementById("gear").textContent=
+ manual?gear:"D";
+}
+
+function update(){
+ if(gas)speed=Math.min(speed+0.18,vehicle?40:180);
+ if(brake)speed=Math.max(0,speed-0.55);
+ if(!gas&&!brake)speed=Math.max(0,speed-0.04);
+
+ x+=steering*(speed/25+0.7);
+ x=Math.max(280,Math.min(620,x));
+ roadOffset+=speed*0.16;
+
+ if(manual && speed>gear*22 && gear<6)gear++;
+ if(manual && speed<(gear-1)*17 && gear>1)gear--;
+
+ draw();
+ requestAnimationFrame(update);
+}
+update();
+</script>
+</body>
+</html>
